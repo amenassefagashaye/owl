@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTC Bingo Game - Real-time Multiplayer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .content {
+            display: flex;
+            gap: 20px;
+        }
+
+        .game-area {
+            flex: 3;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .sidebar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            color: #444;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 5px;
+        }
+
+        h3 {
+            color: #555;
+            margin-bottom: 10px;
+        }
+
+        .connection-status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .connected {
+            background: #10b981;
+            color: white;
+        }
+
+        .disconnected {
+            background: #ef4444;
+            color: white;
+        }
+
+        .connecting {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: bold;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e5e7eb;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #5a67d8;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .primary-btn {
+            background: #10b981;
+        }
+
+        .primary-btn:hover {
+            background: #059669;
+        }
+
+        .danger-btn {
+            background: #ef4444;
+        }
+
+        .danger-btn:hover {
+            background: #dc2626;
+        }
+
+        .warning-btn {
+            background: #f59e0b;
+        }
+
+        .warning-btn:hover {
+            background: #d97706;
+        }
+
+        .players-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .player-item {
+            padding: 10px;
+            margin-bottom: 5px;
+            background: #f3f4f6;
+            border-radius: 5px;
+            border-left: 4px solid #667eea;
+        }
+
+        .player-admin {
+            border-left-color: #10b981;
+        }
+
+        .player-current {
+            border-left-color: #f59e0b;
+            background: #fef3c7;
+        }
+
+        .numbers-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+            margin-top: 20px;
+        }
+
+        .number-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f3f4f6;
+            border: 2px solid #e5e7eb;
+            border-radius: 5px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .number-cell:hover {
+            background: #e5e7eb;
+        }
+
+        .number-cell.called {
+            background: #10b981;
+            color: white;
+            border-color: #059669;
+        }
+
+        .number-cell.marked {
+            background: #f59e0b;
+            color: white;
+            border-color: #d97706;
+        }
+
+        .number-cell.called.marked {
+            background: #3b82f6;
+            color: white;
+            border-color: #2563eb;
+        }
+
+        .number-cell:disabled {
+            background: #9ca3af;
+            color: #6b7280;
+            cursor: not-allowed;
+        }
+
+        .called-numbers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+            padding: 15px;
+            background: #f3f4f6;
+            border-radius: 5px;
+            min-height: 60px;
+        }
+
+        .called-number {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #10b981;
+            color: white;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 18px;
+            animation: popIn 0.3s ease-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            70% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .current-number {
+            font-size: 48px;
+            font-weight: bold;
+            text-align: center;
+            color: #ef4444;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .game-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .game-controls button {
+            flex: 1;
+        }
+
+        .admin-controls {
+            background: rgba(16, 185, 129, 0.1);
+            border: 2px solid #10b981;
+        }
+
+        .admin-controls h3 {
+            color: #10b981;
+        }
+
+        .log {
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            padding: 10px;
+            background: #1f2937;
+            color: #d1d5db;
+            border-radius: 5px;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-left: 3px solid #667eea;
+        }
+
+        .log-entry.system {
+            border-left-color: #9ca3af;
+            color: #9ca3af;
+        }
+
+        .log-entry.error {
+            border-left-color: #ef4444;
+            color: #fca5a5;
+        }
+
+        .log-entry.success {
+            border-left-color: #10b981;
+            color: #a7f3d0;
+        }
+
+        .winner-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.98);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            text-align: center;
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .winner-banner.show {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -60%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+
+        .winner-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .player-count {
+            font-size: 14px;
+            color: #6b7280;
+            margin-bottom: 5px;
+        }
+
+        .bingo-pattern {
+            font-size: 18px;
+            color: #10b981;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 999;
+            display: none;
+        }
+
+        .overlay.show {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                flex-direction: column;
+            }
+            
+            .numbers-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+            
+            .number-cell {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="overlay" id="overlay"></div>
+    
+    <div class="winner-banner" id="winnerBanner">
+        <div class="winner-icon">🎉</div>
+        <h2>BINGO!</h2>
+        <p id="winnerName"></p>
+        <p class="bingo-pattern" id="winningPattern"></p>
+        <button onclick="hideWinnerBanner()" class="primary-btn">Continue Game</button>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🎯 RTC Bingo Game</h1>
+            <div id="connectionStatus" class="connection-status disconnected">Disconnected</div>
+            <p id="playerInfo">Not connected</p>
+        </div>
+
+        <div class="content">
+            <div class="game-area">
+                <div id="gameState">
+                    <h2>Welcome to RTC Bingo!</h2>
+                    <p>Join a room to start playing real-time bingo with other players.</p>
+                    
+                    <div class="form-group">
+                        <label for="playerName">Your Name:</label>
+                        <input type="text" id="playerName" placeholder="Enter your name">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="roomId">Room ID:</label>
+                        <input type="text" id="roomId" placeholder="Enter room ID or leave empty for new room">
+                    </div>
+                    
+                    <div class="game-controls">
+                        <button onclick="joinRoom()" class="primary-btn" id="joinBtn">Join Room</button>
+                        <button onclick="createRoom()" id="createBtn">Create New Room</button>
+                    </div>
+                </div>
+
+                <div id="gameBoard" style="display: none;">
+                    <h2 id="roomTitle"></h2>
+                    <div class="player-count" id="roomPlayers">Players: 0</div>
+                    
+                    <div class="current-number" id="currentNumber">--</div>
+                    
+                    <div class="numbers-grid" id="bingoGrid">
+                        <!-- Bingo grid will be generated here -->
+                    </div>
+                    
+                    <h3>Called Numbers:</h3>
+                    <div class="called-numbers" id="calledNumbers">
+                        <!-- Called numbers will appear here -->
+                    </div>
+                    
+                    <div class="game-controls">
+                        <button onclick="callBingo()" class="warning-btn" id="bingoBtn" disabled>BINGO!</button>
+                        <button onclick="leaveRoom()" class="danger-btn">Leave Room</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <div class="card">
+                    <h3>👥 Players in Room</h3>
+                    <div class="players-list" id="playersList">
+                        <div class="player-item player-current">You (Connecting...)</div>
+                    </div>
+                </div>
+
+                <div id="adminPanel" class="card admin-controls" style="display: none;">
+                    <h3>⚙️ Admin Controls</h3>
+                    <div class="game-controls">
+                        <button onclick="startGame()" class="primary-btn" id="startBtn" disabled>Start Game</button>
+                        <button onclick="callNumber()" id="callBtn" disabled>Call Number</button>
+                        <button onclick="resetGame()" class="danger-btn" id="resetBtn" disabled>Reset Game</button>
+                    </div>
+                    <div class="form-group">
+                        <label for="gameType">Game Type:</label>
+                        <select id="gameType">
+                            <option value="75ball">75-Ball Bingo</option>
+                            <option value="90ball">90-Ball Bingo</option>
+                            <option value="pattern">Pattern Bingo</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>📜 Game Log</h3>
+                    <div class="log" id="gameLog">
+                        <div class="log-entry system">System started. Ready to connect...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        const config = {
+            websocketUrl: 'wss://your-deno-deploy-url.deno.dev', // Replace with your Deno Deploy URL
+            rtcConfig: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:global.stun.twilio.com:3478' }
+                ]
+            }
+        };
+
+        // WebSocket connection
+        let ws = null;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+
+        // WebRTC connections
+        const peerConnections = {};
+        const dataChannels = {};
+
+        // Game state
+        let gameState = {
+            playerId: null,
+            playerName: '',
+            roomId: null,
+            isAdmin: false,
+            isConnected: false,
+            gameActive: false,
+            boardNumbers: [],
+            markedNumbers: new Set(),
+            calledNumbers: [],
+            players: {},
+            isBingoReady: false
+        };
+
+        // Check if user is admin via URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const isAdminParam = urlParams.get('admin') === 'true';
+
+        // Initialize
+        function init() {
+            updateConnectionStatus('disconnected');
+            logMessage('System', 'Initializing game...', 'system');
+            
+            // Auto-fill player name from localStorage
+            const savedName = localStorage.getItem('bingo_player_name');
+            if (savedName) {
+                document.getElementById('playerName').value = savedName;
+            }
+            
+            connectWebSocket();
+        }
+
+        // Connect to WebSocket server
+        function connectWebSocket() {
+            try {
+                updateConnectionStatus('connecting');
+                logMessage('System', 'Connecting to server...', 'system');
+                
+                ws = new WebSocket(config.websocketUrl);
+                
+                ws.onopen = handleWebSocketOpen;
+                ws.onmessage = handleWebSocketMessage;
+                ws.onclose = handleWebSocketClose;
+                ws.onerror = handleWebSocketError;
+            } catch (error) {
+                logMessage('Error', `Failed to connect: ${error.message}`, 'error');
+                attemptReconnect();
+            }
+        }
+
+        // Handle WebSocket open
+        function handleWebSocketOpen() {
+            updateConnectionStatus('connected');
+            reconnectAttempts = 0;
+            logMessage('System', 'Connected to server', 'success');
+            
+            // Send initialization message
+            const message = {
+                type: 'init',
+                isAdmin: isAdminParam,
+                timestamp: Date.now()
+            };
+            ws.send(JSON.stringify(message));
+        }
+
+        // Handle WebSocket messages
+        function handleWebSocketMessage(event) {
+            try {
+                const message = JSON.parse(event.data);
+                logMessage('Server', `Received: ${message.type}`, 'system');
+                
+                switch (message.type) {
+                    case 'init_response':
+                        handleInitResponse(message);
+                        break;
+                    case 'room_joined':
+                        handleRoomJoined(message);
+                        break;
+                    case 'room_update':
+                        handleRoomUpdate(message);
+                        break;
+                    case 'player_joined':
+                        handlePlayerJoined(message);
+                        break;
+                    case 'player_left':
+                        handlePlayerLeft(message);
+                        break;
+                    case 'game_started':
+                        handleGameStarted(message);
+                        break;
+                    case 'number_called':
+                        handleNumberCalled(message);
+                        break;
+                    case 'game_reset':
+                        handleGameReset(message);
+                        break;
+                    case 'player_marked':
+                        handlePlayerMarked(message);
+                        break;
+                    case 'bingo_called':
+                        handleBingoCalled(message);
+                        break;
+                    case 'webrtc_signal':
+                        handleWebRTCSignal(message);
+                        break;
+                    case 'error':
+                        handleError(message);
+                        break;
+                    default:
+                        logMessage('Server', `Unknown message type: ${message.type}`, 'error');
+                }
+            } catch (error) {
+                logMessage('Error', `Failed to parse message: ${error.message}`, 'error');
+            }
+        }
+
+        // Handle WebSocket close
+        function handleWebSocketClose(event) {
+            updateConnectionStatus('disconnected');
+            logMessage('System', `Disconnected from server (code: ${event.code})`, 'system');
+            
+            // Clean up WebRTC connections
+            Object.values(peerConnections).forEach(pc => pc.close());
+            peerConnections = {};
+            dataChannels = {};
+            
+            if (!event.wasClean && reconnectAttempts < maxReconnectAttempts) {
+                attemptReconnect();
+            }
+        }
+
+        // Handle WebSocket error
+        function handleWebSocketError(error) {
+            logMessage('Error', `WebSocket error: ${error.message}`, 'error');
+        }
+
+        // Attempt to reconnect
+        function attemptReconnect() {
+            if (reconnectAttempts < maxReconnectAttempts) {
+                reconnectAttempts++;
+                const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+                
+                logMessage('System', `Reconnecting in ${delay/1000} seconds (attempt ${reconnectAttempts}/${maxReconnectAttempts})`, 'system');
+                
+                setTimeout(() => {
+                    if (!ws || ws.readyState === WebSocket.CLOSED) {
+                        connectWebSocket();
+                    }
+                }, delay);
+            } else {
+                logMessage('Error', 'Max reconnection attempts reached', 'error');
+            }
+        }
+
+        // Update connection status display
+        function updateConnectionStatus(status) {
+            const statusElement = document.getElementById('connectionStatus');
+            statusElement.className = `connection-status ${status}`;
+            statusElement.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+            
+            gameState.isConnected = status === 'connected';
+        }
+
+        // Send message via WebSocket
+        function sendMessage(type, data = {}) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                const message = {
+                    type,
+                    playerId: gameState.playerId,
+                    roomId: gameState.roomId,
+                    ...data,
+                    timestamp: Date.now()
+                };
+                ws.send(JSON.stringify(message));
+                return true;
+            }
+            return false;
+        }
+
+        // Log message to game log
+        function logMessage(source, message, type = 'system') {
+            const logElement = document.getElementById('gameLog');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `<strong>[${new Date().toLocaleTimeString()}] ${source}:</strong> ${message}`;
+            
+            logElement.appendChild(entry);
+            logElement.scrollTop = logElement.scrollHeight;
+            
+            // Keep only last 50 messages
+            const entries = logElement.querySelectorAll('.log-entry');
+            if (entries.length > 50) {
+                entries[0].remove();
+            }
+        }
+
+        // Create a new room
+        function createRoom() {
+            const playerName = document.getElementById('playerName').value.trim();
+            if (!playerName) {
+                alert('Please enter your name');
+                return;
+            }
+            
+            localStorage.setItem('bingo_player_name', playerName);
+            gameState.playerName = playerName;
+            
+            const roomId = 'room-' + Math.random().toString(36).substr(2, 9);
+            document.getElementById('roomId').value = roomId;
+            
+            joinRoom();
+        }
+
+        // Join a room
+        function joinRoom() {
+            const playerName = document.getElementById('playerName').value.trim();
+            const roomId = document.getElementById('roomId').value.trim() || 'lobby';
+            
+            if (!playerName) {
+                alert('Please enter your name');
+                return;
+            }
+            
+            localStorage.setItem('bingo_player_name', playerName);
+            gameState.playerName = playerName;
+            
+            sendMessage('join_room', {
+                playerName,
+                roomId,
+                isAdmin: isAdminParam
+            });
+        }
+
+        // Leave current room
+        function leaveRoom() {
+            if (gameState.roomId) {
+                sendMessage('leave_room');
+                resetGameState();
+                showGameState();
+            }
+        }
+
+        // Reset game state
+        function resetGameState() {
+            gameState.roomId = null;
+            gameState.isAdmin = false;
+            gameState.gameActive = false;
+            gameState.boardNumbers = [];
+            gameState.markedNumbers.clear();
+            gameState.calledNumbers = [];
+            gameState.players = {};
+            gameState.isBingoReady = false;
+            
+            // Clear WebRTC connections
+            Object.values(peerConnections).forEach(pc => pc.close());
+            Object.keys(peerConnections).forEach(id => delete peerConnections[id]);
+            Object.keys(dataChannels).forEach(id => delete dataChannels[id]);
+        }
+
+        // Show game state screen
+        function showGameState() {
+            document.getElementById('gameState').style.display = 'block';
+            document.getElementById('gameBoard').style.display = 'none';
+            document.getElementById('adminPanel').style.display = 'none';
+        }
+
+        // Show game board
+        function showGameBoard() {
+            document.getElementById('gameState').style.display = 'none';
+            document.getElementById('gameBoard').style.display = 'block';
+            
+            if (gameState.isAdmin) {
+                document.getElementById('adminPanel').style.display = 'block';
+            }
+            
+            document.getElementById('roomTitle').textContent = `Room: ${gameState.roomId}`;
+            updatePlayersList();
+        }
+
+        // Handle init response
+        function handleInitResponse(message) {
+            gameState.playerId = message.playerId;
+            document.getElementById('playerInfo').textContent = `Player ID: ${gameState.playerId.substring(0, 8)}...`;
+            logMessage('System', `Assigned player ID: ${gameState.playerId}`, 'success');
+        }
+
+        // Handle room joined
+        function handleRoomJoined(message) {
+            gameState.roomId = message.roomId;
+            gameState.isAdmin = message.isAdmin;
+            gameState.players = message.players || {};
+            
+            logMessage('System', `Joined room: ${message.roomId} ${gameState.isAdmin ? '(Admin)' : ''}`, 'success');
+            
+            showGameBoard();
+            updatePlayersList();
+            
+            // If admin, enable start button
+            if (gameState.isAdmin) {
+                document.getElementById('startBtn').disabled = Object.keys(gameState.players).length < 2;
+            }
+            
+            // Initialize WebRTC connections with other players
+            if (message.otherPlayers) {
+                message.otherPlayers.forEach(playerId => {
+                    if (playerId !== gameState.playerId) {
+                        initiateWebRTCConnection(playerId);
+                    }
+                });
+            }
+        }
+
+        // Handle room update
+        function handleRoomUpdate(message) {
+            gameState.players = message.players;
+            updatePlayersList();
+            
+            if (gameState.isAdmin) {
+                document.getElementById('startBtn').disabled = Object.keys(gameState.players).length < 2 || gameState.gameActive;
+            }
+        }
+
+        // Handle player joined
+        function handlePlayerJoined(message) {
+            gameState.players[message.playerId] = message.playerName;
+            updatePlayersList();
+            
+            logMessage('System', `${message.playerName} joined the room`, 'success');
+            
+            // Initiate WebRTC connection with new player
+            if (message.playerId !== gameState.playerId) {
+                initiateWebRTCConnection(message.playerId);
+            }
+        }
+
+        // Handle player left
+        function handlePlayerLeft(message) {
+            const playerName = gameState.players[message.playerId] || 'Unknown';
+            delete gameState.players[message.playerId];
+            
+            // Close WebRTC connection
+            if (peerConnections[message.playerId]) {
+                peerConnections[message.playerId].close();
+                delete peerConnections[message.playerId];
+                delete dataChannels[message.playerId];
+            }
+            
+            updatePlayersList();
+            logMessage('System', `${playerName} left the room`, 'system');
+            
+            if (gameState.isAdmin) {
+                document.getElementById('startBtn').disabled = Object.keys(gameState.players).length < 2 || gameState.gameActive;
+            }
+        }
+
+        // Update players list display
+        function updatePlayersList() {
+            const playersList = document.getElementById('playersList');
+            playersList.innerHTML = '';
+            
+            Object.entries(gameState.players).forEach(([playerId, playerName]) => {
+                const playerElement = document.createElement('div');
+                playerElement.className = 'player-item';
+                
+                if (playerId === gameState.playerId) {
+                    playerElement.classList.add('player-current');
+                    playerName += ' (You)';
+                }
+                
+                if (playerId === getAdminPlayerId()) {
+                    playerElement.classList.add('player-admin');
+                    playerName += ' 👑';
+                }
+                
+                playerElement.textContent = playerName;
+                playersList.appendChild(playerElement);
+            });
+            
+            document.getElementById('roomPlayers').textContent = `Players: ${Object.keys(gameState.players).length}`;
+        }
+
+        // Get admin player ID
+        function getAdminPlayerId() {
+            return Object.keys(gameState.players).find(playerId => 
+                gameState.players[playerId] && gameState.players[playerId].endsWith(' 👑')
+            ) || Object.keys(gameState.players)[0];
+        }
+
+        // Start game (admin only)
+        function startGame() {
+            if (!gameState.isAdmin || gameState.gameActive) return;
+            
+            const gameType = document.getElementById('gameType').value;
+            sendMessage('start_game', { gameType });
+        }
+
+        // Handle game started
+        function handleGameStarted(message) {
+            gameState.gameActive = true;
+            gameState.boardNumbers = message.boardNumbers || generateBingoBoard();
+            gameState.calledNumbers = [];
+            gameState.markedNumbers.clear();
+            
+            logMessage('System', 'Game started!', 'success');
+            
+            generateBingoGrid();
+            updateCalledNumbers();
+            
+            // Update button states
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('callBtn').disabled = false;
+            document.getElementById('resetBtn').disabled = false;
+            document.getElementById('bingoBtn').disabled = true;
+            
+            // Update admin panel
+            if (gameState.isAdmin) {
+                logMessage('Admin', 'You are the game host. Click "Call Number" to start calling numbers.', 'success');
+            }
+        }
+
+        // Generate bingo grid
+        function generateBingoGrid() {
+            const grid = document.getElementById('bingoGrid');
+            grid.innerHTML = '';
+            
+            const size = gameState.boardNumbers.length === 25 ? 5 : 9;
+            
+            for (let i = 0; i < size * size; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'number-cell';
+                
+                if (gameState.boardNumbers[i] === 'FREE') {
+                    cell.textContent = 'FREE';
+                    cell.classList.add('marked');
+                    cell.style.background = '#f59e0b';
+                } else {
+                    cell.textContent = gameState.boardNumbers[i];
+                    cell.dataset.number = gameState.boardNumbers[i];
+                    
+                    cell.onclick = () => {
+                        if (!gameState.gameActive) return;
+                        
+                        const number = parseInt(cell.dataset.number);
+                        if (!isNaN(number)) {
+                            toggleMarkNumber(number, cell);
+                        }
+                    };
+                    
+                    // Check if already marked
+                    if (gameState.markedNumbers.has(gameState.boardNumbers[i])) {
+                        cell.classList.add('marked');
+                    }
+                }
+                
+                grid.appendChild(cell);
+            }
+            
+            // Update grid template
+            grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+        }
+
+        // Generate bingo board
+        function generateBingoBoard() {
+            const numbers = [];
+            const size = 5; // 5x5 grid
+            
+            // Generate BINGO columns (1-15, 16-30, 31-45, 46-60, 61-75)
+            const ranges = [
+                [1, 15],
+                [16, 30],
+                [31, 45],
+                [46, 60],
+                [61, 75]
+            ];
+            
+            for (let col = 0; col < size; col++) {
+                const [min, max] = ranges[col];
+                const columnNumbers = [];
+                
+                // Generate 5 unique numbers for this column
+                while (columnNumbers.length < size) {
+                    const num = Math.floor(Math.random() * (max - min + 1)) + min;
+                    if (!columnNumbers.includes(num)) {
+                        columnNumbers.push(num);
+                    }
+                }
+                
+                columnNumbers.sort((a, b) => a - b);
+                
+                // Add to board
+                for (let row = 0; row < size; row++) {
+                    numbers.push(columnNumbers[row]);
+                }
+            }
+            
+            // Set center as FREE
+            const centerIndex = Math.floor((size * size) / 2);
+            numbers[centerIndex] = 'FREE';
+            
+            return numbers;
+        }
+
+        // Call number (admin only)
+        function callNumber() {
+            if (!gameState.isAdmin || !gameState.gameActive) return;
+            
+            sendMessage('call_number');
+        }
+
+        // Handle number called
+        function handleNumberCalled(message) {
+            const number = message.number;
+            gameState.calledNumbers.push(number);
+            
+            // Update current number display
+            document.getElementById('currentNumber').textContent = number;
+            
+            // Update called numbers display
+            updateCalledNumbers();
+            
+            // Check if this number is on our board
+            checkBoardForNumber(number);
+            
+            // Play sound (if available)
+            playCallSound();
+            
+            logMessage('Game', `Number called: ${number}`, 'success');
+            
+            // Enable bingo button if we have enough marks
+            checkBingoReady();
+        }
+
+        // Update called numbers display
+        function updateCalledNumbers() {
+            const container = document.getElementById('calledNumbers');
+            container.innerHTML = '';
+            
+            gameState.calledNumbers.forEach(number => {
+                const numberElement = document.createElement('div');
+                numberElement.className = 'called-number';
+                numberElement.textContent = number;
+                container.appendChild(numberElement);
+            });
+        }
+
+        // Check board for called number
+        function checkBoardForNumber(number) {
+            const cells = document.querySelectorAll('.number-cell[data-number]');
+            cells.forEach(cell => {
+                if (parseInt(cell.dataset.number) === number) {
+                    cell.classList.add('called');
+                    
+                    // Auto-mark if this is our number
+                    if (!gameState.markedNumbers.has(number)) {
+                        setTimeout(() => {
+                            toggleMarkNumber(number, cell);
+                        }, 500);
+                    }
+                }
+            });
+        }
+
+        // Toggle mark number
+        function toggleMarkNumber(number, cell) {
+            if (!gameState.gameActive) return;
+            
+            if (gameState.markedNumbers.has(number)) {
+                gameState.markedNumbers.delete(number);
+                cell.classList.remove('marked');
+            } else {
+                gameState.markedNumbers.add(number);
+                cell.classList.add('marked');
+                
+                // Notify other players via WebRTC
+                sendToAllPeers({
+                    type: 'player_marked',
+                    playerId: gameState.playerId,
+                    playerName: gameState.playerName,
+                    number: number
+                });
+                
+                // Also send via WebSocket for server tracking
+                sendMessage('player_marked', { number });
+            }
+            
+            checkBingoReady();
+        }
+
+        // Check if bingo is ready
+        function checkBingoReady() {
+            if (!gameState.gameActive) return;
+            
+            // Simple check: at least 5 marks for bingo
+            const markedCount = gameState.markedNumbers.size;
+            gameState.isBingoReady = markedCount >= 5 && checkBingoPattern();
+            
+            document.getElementById('bingoBtn').disabled = !gameState.isBingoReady;
+            
+            if (gameState.isBingoReady) {
+                logMessage('Game', 'BINGO ready! Click the BINGO button!', 'success');
+            }
+        }
+
+        // Check for bingo pattern
+        function checkBingoPattern() {
+            const size = 5;
+            const board = [];
+            
+            // Create 2D board representation
+            for (let i = 0; i < size; i++) {
+                board[i] = [];
+                for (let j = 0; j < size; j++) {
+                    const index = i * size + j;
+                    const number = gameState.boardNumbers[index];
+                    board[i][j] = gameState.markedNumbers.has(number) || number === 'FREE';
+                }
+            }
+            
+            // Check rows
+            for (let i = 0; i < size; i++) {
+                if (board[i].every(cell => cell)) return true;
+            }
+            
+            // Check columns
+            for (let j = 0; j < size; j++) {
+                if (board.every(row => row[j])) return true;
+            }
+            
+            // Check diagonals
+            if (board.every((row, idx) => row[idx])) return true;
+            if (board.every((row, idx) => row[size - 1 - idx])) return true;
+            
+            return false;
+        }
+
+        // Call BINGO!
+        function callBingo() {
+            if (!gameState.isBingoReady) return;
+            
+            sendMessage('call_bingo');
+        }
+
+        // Handle bingo called
+        function handleBingoCalled(message) {
+            const winnerName = message.winnerName;
+            const pattern = message.pattern || 'BINGO';
+            
+            showWinnerBanner(winnerName, pattern);
+            
+            logMessage('Game', `${winnerName} called BINGO with ${pattern} pattern!`, 'success');
+            
+            // Disable game controls
+            gameState.gameActive = false;
+            document.getElementById('callBtn').disabled = true;
+            document.getElementById('bingoBtn').disabled = true;
+        }
+
+        // Show winner banner
+        function showWinnerBanner(winnerName, pattern) {
+            document.getElementById('winnerName').textContent = `${winnerName} wins!`;
+            document.getElementById('winningPattern').textContent = `Pattern: ${pattern}`;
+            
+            document.getElementById('winnerBanner').classList.add('show');
+            document.getElementById('overlay').classList.add('show');
+            
+            // Play win sound
+            playWinSound();
+        }
+
+        // Hide winner banner
+        function hideWinnerBanner() {
+            document.getElementById('winnerBanner').classList.remove('show');
+            document.getElementById('overlay').classList.remove('show');
+        }
+
+        // Handle game reset
+        function handleGameReset(message) {
+            gameState.gameActive = false;
+            gameState.calledNumbers = [];
+            gameState.markedNumbers.clear();
+            gameState.isBingoReady = false;
+            
+            logMessage('System', 'Game has been reset', 'system');
+            
+            // Update displays
+            document.getElementById('currentNumber').textContent = '--';
+            updateCalledNumbers();
+            
+            // Reset button states
+            document.getElementById('callBtn').disabled = true;
+            document.getElementById('resetBtn').disabled = true;
+            document.getElementById('bingoBtn').disabled = true;
+            
+            if (gameState.isAdmin) {
+                document.getElementById('startBtn').disabled = Object.keys(gameState.players).length < 2;
+            }
+            
+            // Clear marks on board
+            const cells = document.querySelectorAll('.number-cell');
+            cells.forEach(cell => {
+                cell.classList.remove('called', 'marked');
+            });
+        }
+
+        // Reset game (admin only)
+        function resetGame() {
+            if (!gameState.isAdmin) return;
+            
+            sendMessage('reset_game');
+        }
+
+        // Handle player marked
+        function handlePlayerMarked(message) {
+            logMessage('Game', `${message.playerName} marked number ${message.number}`, 'system');
+        }
+
+        // Handle error
+        function handleError(message) {
+            logMessage('Error', message.error, 'error');
+        }
+
+        // WebRTC Functions
+        function initiateWebRTCConnection(targetPlayerId) {
+            if (peerConnections[targetPlayerId]) return;
+            
+            logMessage('WebRTC', `Initiating connection with ${targetPlayerId.substring(0, 8)}...`, 'system');
+            
+            const pc = new RTCPeerConnection(config.rtcConfig);
+            peerConnections[targetPlayerId] = pc;
+            
+            // Create data channel
+            const dc = pc.createDataChannel('gameData', {
+                ordered: true,
+                maxPacketLifeTime: 3000
+            });
+            
+            setupDataChannel(dc, targetPlayerId);
+            
+            // Handle ICE candidates
+            pc.onicecandidate = event => {
+                if (event.candidate) {
+                    sendMessage('webrtc_signal', {
+                        targetPlayerId,
+                        signal: {
+                            type: 'candidate',
+                            candidate: event.candidate
+                        }
+                    });
+                }
+            };
+            
+            // Create offer
+            pc.createOffer()
+                .then(offer => pc.setLocalDescription(offer))
+                .then(() => {
+                    sendMessage('webrtc_signal', {
+                        targetPlayerId,
+                        signal: {
+                            type: 'offer',
+                            sdp: pc.localDescription
+                        }
+                    });
+                })
+                .catch(error => {
+                    logMessage('WebRTC', `Error creating offer: ${error.message}`, 'error');
+                });
+        }
+
+        function handleWebRTCSignal(message) {
+            const sourcePlayerId = message.sourcePlayerId;
+            const signal = message.signal;
+            
+            let pc = peerConnections[sourcePlayerId];
+            
+            if (!pc) {
+                pc = new RTCPeerConnection(config.rtcConfig);
+                peerConnections[sourcePlayerId] = pc;
+                
+                pc.onicecandidate = event => {
+                    if (event.candidate) {
+                        sendMessage('webrtc_signal', {
+                            targetPlayerId: sourcePlayerId,
+                            signal: {
+                                type: 'candidate',
+                                candidate: event.candidate
+                            }
+                        });
+                    }
+                };
+                
+                pc.ondatachannel = event => {
+                    const dc = event.channel;
+                    setupDataChannel(dc, sourcePlayerId);
+                };
+            }
+            
+            if (signal.type === 'offer') {
+                pc.setRemoteDescription(new RTCSessionDescription(signal.sdp))
+                    .then(() => pc.createAnswer())
+                    .then(answer => pc.setLocalDescription(answer))
+                    .then(() => {
+                        sendMessage('webrtc_signal', {
+                            targetPlayerId: sourcePlayerId,
+                            signal: {
+                                type: 'answer',
+                                sdp: pc.localDescription
+                            }
+                        });
+                    })
+                    .catch(error => {
+                        logMessage('WebRTC', `Error handling offer: ${error.message}`, 'error');
+                    });
+            } else if (signal.type === 'answer') {
+                pc.setRemoteDescription(new RTCSessionDescription(signal.sdp))
+                    .catch(error => {
+                        logMessage('WebRTC', `Error setting answer: ${error.message}`, 'error');
+                    });
+            } else if (signal.type === 'candidate') {
+                pc.addIceCandidate(new RTCIceCandidate(signal.candidate))
+                    .catch(error => {
+                        logMessage('WebRTC', `Error adding ICE candidate: ${error.message}`, 'error');
+                    });
+            }
+        }
+
+        function setupDataChannel(dc, targetPlayerId) {
+            dataChannels[targetPlayerId] = dc;
+            
+            dc.onopen = () => {
+                logMessage('WebRTC', `Data channel opened with ${targetPlayerId.substring(0, 8)}`, 'success');
+            };
+            
+            dc.onmessage = event => {
+                try {
+                    const message = JSON.parse(event.data);
+                    handlePeerMessage(message, targetPlayerId);
+                } catch (error) {
+                    logMessage('WebRTC', `Error parsing peer message: ${error.message}`, 'error');
+                }
+            };
+            
+            dc.onclose = () => {
+                logMessage('WebRTC', `Data channel closed with ${targetPlayerId.substring(0, 8)}`, 'system');
+                delete dataChannels[targetPlayerId];
+            };
+            
+            dc.onerror = error => {
+                logMessage('WebRTC', `Data channel error: ${error.message}`, 'error');
+            };
+        }
+
+        function sendToAllPeers(message) {
+            Object.values(dataChannels).forEach(dc => {
+                if (dc.readyState === 'open') {
+                    dc.send(JSON.stringify(message));
+                }
+            });
+        }
+
+        function handlePeerMessage(message, sourcePlayerId) {
+            switch (message.type) {
+                case 'player_marked':
+                    logMessage('Peer', `${message.playerName} marked ${message.number}`, 'system');
+                    break;
+                case 'chat_message':
+                    logMessage('Chat', `${message.playerName}: ${message.text}`, 'system');
+                    break;
+            }
+        }
+
+        // Audio functions
+        function playCallSound() {
+            // Simple beep sound
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (error) {
+                // Audio not supported
+            }
+        }
+
+        function playWinSound() {
+            // Victory sound
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                
+                notes.forEach((frequency, index) => {
+                    setTimeout(() => {
+                        const oscillator = audioContext.createOscillator();
+                        const gainNode = audioContext.createGain();
+                        
+                        oscillator.connect(gainNode);
+                        gainNode.connect(audioContext.destination);
+                        
+                        oscillator.frequency.value = frequency;
+                        oscillator.type = 'sine';
+                        
+                        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                        
+                        oscillator.start();
+                        oscillator.stop(audioContext.currentTime + 0.3);
+                    }, index * 150);
+                });
+            } catch (error) {
+                // Audio not supported
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener('load', init);
+        
+        // Handle before unload
+        window.addEventListener('beforeunload', () => {
+            if (gameState.roomId) {
+                sendMessage('leave_room');
+            }
+        });
+    </script>
+</body>
+</html>
